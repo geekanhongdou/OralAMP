@@ -1,0 +1,6 @@
+﻿__pycache__/
+*.pyc
+data/*.npy
+models/
+.DS_Store
+

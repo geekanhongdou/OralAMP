@@ -1,0 +1,9 @@
+torch
+transformers
+scikit-learn
+numpy
+pandas
+matplotlib
+gradio
+joblib
+requests

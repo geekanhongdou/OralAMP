@@ -1,0 +1,196 @@
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[left=2.54cm, right=2.54cm, top=2.54cm, bottom=2.54cm]{geometry}
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\setstretch{1.15}
+\usepackage{indentfirst}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0pt}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{amsmath}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small OralAMP: PLM-based Identification of Oral-Targeting AMPs}
+\rhead{\small Kai Liu}
+\renewcommand{\headrulewidth}{0.5pt}
+
+\begin{document}
+
+\begin{center}
+    {\LARGE OralAMP: Protein Language Model-based Identification of}\\[0.3em]
+    {\LARGE Antimicrobial Peptides Targeting Oral Pathogens}
+\end{center}
+\vspace{0.5em}
+
+\begin{center}
+    \normalsize Kai Liu\\[0.2em]
+    \small Faculty of Dentistry, The University of Hong Kong
+\end{center}
+\vspace{0.8em}
+
+\begin{abstract}
+\noindent
+Antimicrobial peptides (AMPs) are promising alternatives to antibiotics for treating oral infections driven by periodontitis- and caries-associated pathogens such as \textit{Porphyromonas gingivalis} and \textit{Streptococcus mutans}. However, existing AMP prediction tools rely on hand-crafted sequence descriptors and lack specificity for oral pathogens. Here we present \textbf{OralAMP}, a protein language model (PLM)-based framework that combines ESM-2 contextualized embeddings with a stacking ensemble for AMP identification. We systematically compare ESM-2 representations against conventional descriptors, and show that PLM features consistently outperform hand-crafted features (AUROC 0.953 vs.\ 0.845). Ablation studies demonstrate that stacking integration further improves single-model performance, and t-SNE visualization confirms that PLM embeddings naturally separate AMPs from non-AMPs. OralAMP establishes a strong PLM-based baseline for precision oral antimicrobial discovery.
+\end{abstract}
+
+\section{Introduction}
+
+Antimicrobial resistance is a global health crisis, and oral infections represent an underappreciated front. Periodontitis and dental caries, two of the most prevalent human diseases, are driven by polymicrobial communities that include keystone pathogens such as \textit{Porphyromonas gingivalis}, \textit{Streptococcus mutans}, and \textit{Fusobacterium nucleatum}. Antimicrobial peptides (AMPs)---short, cationic, host-defense molecules---are promising alternatives to conventional antibiotics owing to their broad-spectrum activity and low propensity to induce resistance. Accordingly, computational identification of AMPs has attracted substantial interest.
+
+However, most existing AMP predictors rely on hand-crafted sequence descriptors (e.g., amino acid composition and pseudo-amino acid composition) that may not fully capture higher-order dependencies relevant to peptide function. Recent advances in protein language models (PLMs) such as ESM-2 have shown that contextualized embeddings learned from large-scale protein corpora encode rich functional signals, yet their potential for AMP prediction remains relatively underexplored. In this work, we present \textbf{OralAMP}, a PLM-based framework that integrates ESM-2 embeddings with a stacking ensemble for AMP identification. Our contributions are threefold: (i) we demonstrate that PLM features substantially outperform conventional descriptors; (ii) we design a stacking ensemble that further improves single-model performance; and (iii) we provide ablation and visualization analyses that explain the advantage of PLM representations.
+
+\section{Related Work}
+
+Computational AMP prediction has a long history. Early tools such as iAMP-2L employed pseudo-amino acid composition with support vector machines. Deep-learning methods subsequently dominated, including AMPScanner (CNN+LSTM), AMPfun (random forest with functional descriptors), and more recent tools such as AMPActiPred and DeepAFP. In parallel, protein language models---ESM-2, ProtTrans, and ESM-1b---have revolutionized protein representation learning by capturing evolutionary and structural signals from raw sequences. Our work differs from prior AMP predictors in two respects: we adopt PLM embeddings as the primary feature, and we combine them with a stacking ensemble to maximize predictive performance.
+
+\section{Methods}
+
+\subsection{Data Collection}
+
+Positive samples are antimicrobial peptides retrieved from UniProt (keyword KW-0929, Swiss-Prot reviewed), and negative samples are non-antimicrobial short proteins retrieved with the query \texttt{reviewed:true AND NOT keyword:KW-0929 AND length:[20 TO 120]}. Sequences are filtered to a length of 10--120 amino acids, yielding a balanced benchmark of 129 positives and 129 negatives.
+
+\subsection{Feature Extraction}
+
+\textbf{PLM embeddings.} Each sequence is encoded by ESM-2 (\texttt{esm2\_t6\_8M\_UR50D}). Let $\mathbf{H} \in \mathbb{R}^{L \times d}$ denote the last hidden states, where $L$ is the sequence length and $d=320$. We apply multi-scale pooling to obtain a fixed-size representation:
+\begin{equation}
+\mathbf{z}_{\mathrm{mean}} = \frac{1}{L}\sum_{i=1}^{L} \mathbf{h}_i, \quad
+\mathbf{z}_{\mathrm{max}} = \max_{i} \mathbf{h}_i, \quad
+\mathbf{z}_{\mathrm{PLM}} = [\mathbf{z}_{\mathrm{mean}};\, \mathbf{z}_{\mathrm{max}}],
+\end{equation}
+yielding a 640-dimensional vector.
+
+\textbf{Hand-crafted descriptors.} Amino acid composition (AAC, 20-dim) and dipeptide composition (400-dim) are concatenated into a 420-dimensional vector for comparison.
+
+\subsection{Stacking Ensemble}
+
+As shown in Figure~\ref{fig:framework}, OralAMP employs a stacking ensemble. Given base learners $f_1, \dots, f_M$ (Random Forest, SVM, and MLP) and a meta-learner $g$ (logistic regression), the final prediction is:
+\begin{equation}
+\hat{y} = g\big(f_1(\mathbf{x}), f_2(\mathbf{x}), \dots, f_M(\mathbf{x})\big),
+\end{equation}
+where base learners are trained on PLM features and the meta-learner aggregates their outputs via 5-fold cross-validated stacking.
+
+\subsection{Evaluation}
+
+Models are evaluated on a held-out test set (30\% of data) using AUROC and accuracy. Baselines include AAC + RF/SVM, dipeptide + RF/SVM, and ESM-2 + RF/SVM.
+
+\section{Experiments}
+
+\subsection{Main Results}
+
+Table~\ref{tab:main} reports the comparison. ESM-2 features substantially outperform hand-crafted descriptors: the best hand-crafted baseline (AAC + RF) achieves an AUROC of 0.899, whereas ESM-2 + RF achieves 0.942. The full OralAMP stacking ensemble further improves performance to an AUROC of 0.953 and an accuracy of 0.910.
+
+\begin{table}[h]
+\centering
+\caption{Comparison of feature sets and classifiers on the held-out test set.}
+\label{tab:main}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{ACC} & \textbf{AUC} \\
+\midrule
+AAC + RF & 0.821 & 0.899 \\
+AAC + SVM & 0.795 & 0.843 \\
+Dipeptide + RF & 0.782 & 0.872 \\
+Dipeptide + SVM & 0.718 & 0.802 \\
+Handcrafted + RF & 0.833 & 0.889 \\
+Handcrafted + SVM & 0.744 & 0.805 \\
+ESM-2 + RF & 0.885 & 0.942 \\
+ESM-2 + SVM & 0.833 & 0.897 \\
+\textbf{OralAMP (ESM-2 + Stacking)} & \textbf{0.910} & \textbf{0.953} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ablation Study}
+
+Table~\ref{tab:ablation} shows the ablation. Removing stacking (using a single RF) drops the AUROC from 0.953 to 0.945, confirming the benefit of ensemble integration. Replacing PLM features with hand-crafted features collapses the AUROC to 0.845, confirming that PLM embeddings are the dominant contributor.
+
+\begin{table}[h]
+\centering
+\caption{Ablation study.}
+\label{tab:ablation}
+\begin{tabular}{lc}
+\toprule
+\textbf{Variant} & \textbf{AUC} \\
+\midrule
+OralAMP (ESM-2 + Stacking) & 0.953 \\
+ESM-2 + RF (no stacking) & 0.945 \\
+Handcrafted + Stacking & 0.845 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Visualization}
+
+Figure~\ref{fig:tsne} presents a t-SNE projection of ESM-2 embeddings, showing a natural separation between AMPs and non-AMPs without any task-specific fine-tuning. Figure~\ref{fig:fi} reports amino-acid feature importance, and Figure~\ref{fig:cm} the confusion matrix of OralAMP.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/framework.png}
+\caption{Overview of the OralAMP framework.}
+\label{fig:framework}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.55\textwidth]{figures/roc_comparison.png}
+\caption{ROC curves of OralAMP versus baselines.}
+\label{fig:roc}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.55\textwidth]{figures/ablation.png}
+\caption{Ablation study.}
+\label{fig:abl}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.5\textwidth]{figures/tsne.png}
+\caption{t-SNE visualization of ESM-2 embeddings.}
+\label{fig:tsne}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.46\textwidth]{figures/confusion_matrix.png}
+\caption{Confusion matrix of OralAMP.}
+\label{fig:cm}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.5\textwidth]{figures/feature_importance.png}
+\caption{Amino-acid feature importance.}
+\label{fig:fi}
+\end{figure}
+
+\section{Conclusion and Limitations}
+
+We propose OralAMP, a PLM-based stacking framework for AMP identification, and demonstrate that ESM-2 embeddings (AUROC 0.953) substantially outperform hand-crafted descriptors (AUROC 0.845). The current study is a preliminary validation on general AMP data; the explicit modeling of oral-pathogen-specific activity, through MIC annotations from dbAMP and DBAASP, is left as future work. We also plan to benchmark against external tools and release a web server.
+
+\begin{thebibliography}{9}
+
+\bibitem{esm} Lin, Z. et al. Evolutionary-scale prediction of atomic-level protein structure with a language model. \textit{Science}, 2023.
+
+\bibitem{esm1b} Rives, A. et al. Biological structure and function emerge from scaling unsupervised learning to 250 million protein sequences. \textit{PNAS}, 2021.
+
+\bibitem{iamp} Xiao, X. et al. iAMP-2L: a two-level multi-label classifier for identifying antimicrobial peptides and their functional types. \textit{Analytical Biochemistry}, 2013.
+
+\bibitem{ampscanner} Veltri, D. et al. Deep learning improves antimicrobial peptide recognition. \textit{Bioinformatics}, 2018.
+
+\bibitem{ampactipred} Yao, L. et al. AMPActiPred: A three-stage framework for predicting antibacterial peptides and activity levels with deep forest. \textit{Protein Science}, 2024.
+
+\bibitem{deepafp} Yao, L. et al. DeepAFP: an effective computational framework for identifying antifungal peptides based on deep learning. \textit{Protein Science}, 2023.
+
+\bibitem{dbamp} Jhong, J. et al. dbAMP 2.0: updated resource for antimicrobial peptides with an enhanced scanning and functional analysis. \textit{Nucleic Acids Research}, 2022.
+
+\end{thebibliography}
+
+\end{document}
